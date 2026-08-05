@@ -26,7 +26,7 @@ import {
 import { getSkillToolCommands } from 'src/commands.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
 import {
-  formatCommandsWithinBudget,
+  formatCommandsFull,
   shouldInjectSkillListingInMessages,
 } from '../tools/SkillTool/prompt.js'
 import { getOutputStyleConfig } from './outputStyles.js'
@@ -327,7 +327,7 @@ function getSkillListingPrefixSection(
   if (shouldInjectSkillListingInMessages()) return null
   if (!enabledTools.has(SKILL_TOOL_NAME)) return null
   if (skillToolCommands.length === 0) return null
-  const listing = formatCommandsWithinBudget(skillToolCommands)
+  const listing = formatCommandsFull(skillToolCommands)
   if (!listing) return null
   return `The following skills are available for use with the Skill tool:\n\n${listing}`
 }

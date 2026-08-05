@@ -13,7 +13,6 @@ import {
 } from '../../services/analytics/index.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { count } from '../../utils/array.js'
-import { logForDebugging } from '../../utils/debug.js'
 import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
 import { toError } from '../../utils/errors.js'
 import { truncate } from '../../utils/format.js'
@@ -65,19 +64,13 @@ function getCommandDescription(cmd: Command): string {
 }
 
 function formatCommandDescription(cmd: Command): string {
-  // Debug: log if userFacingName differs from cmd.name for plugin skills
-  const displayName = getCommandName(cmd)
-  if (
-    cmd.name !== displayName &&
-    cmd.type === 'prompt' &&
-    cmd.source === 'plugin'
-  ) {
-    logForDebugging(
-      `Skill prompt: showing "${cmd.name}" (userFacingName="${displayName}")`,
-    )
-  }
-
-  return `- ${cmd.name}: ${getCommandDescription(cmd)}`
+  // Advertise the user-facing name (getCommandName = userFacingName() ?? name),
+  // not the raw cmd.name. For plugin skills cmd.name is the namespaced
+  // "plugin:skill" (e.g. "code-review:code-review") while the user-facing name
+  // is the bare "code-review" the model naturally calls. findCommand accepts
+  // both, but the listing must show the name the model should type or a bare
+  // call 404s ("Unknown skill").
+  return `- ${getCommandName(cmd)}: ${getCommandDescription(cmd)}`
 }
 
 const MIN_DESC_LENGTH = 20
@@ -152,7 +145,10 @@ export function formatCommandsWithinBudget(
   }
 
   const restNameOverhead =
-    restCommands.reduce((sum, cmd) => sum + stringWidth(cmd.name) + 4, 0) +
+    restCommands.reduce(
+      (sum, cmd) => sum + stringWidth(getCommandName(cmd)) + 4,
+      0,
+    ) +
     (restCommands.length - 1)
   const availableForDescs = remainingBudget - restNameOverhead
   const maxDescLen = Math.floor(availableForDescs / restCommands.length)
@@ -173,7 +169,7 @@ export function formatCommandsWithinBudget(
     }
     return commands
       .map((cmd, i) =>
-        bundledIndices.has(i) ? fullEntries[i]!.full : `- ${cmd.name}`,
+        bundledIndices.has(i) ? fullEntries[i]!.full : `- ${getCommandName(cmd)}`,
       )
       .join('\n')
   }
@@ -202,9 +198,21 @@ export function formatCommandsWithinBudget(
       // Bundled skills always get full descriptions
       if (bundledIndices.has(i)) return fullEntries[i]!.full
       const description = getCommandDescription(cmd)
-      return `- ${cmd.name}: ${truncate(description, maxDescLen)}`
+      return `- ${getCommandName(cmd)}: ${truncate(description, maxDescLen)}`
     })
     .join('\n')
+}
+
+/**
+ * Full skill listing with NO budget truncation — every skill keeps its full
+ * `- name: description` line. Used for the stable-prefix rendering (cached once
+ * in the system prompt), where descriptions are load-bearing: without the
+ * "use this when…" text a small model fires skills on a plain greeting. The
+ * per-turn char budget in formatCommandsWithinBudget (attachment path) can
+ * collapse a large skill set to names-only, which is unacceptable in the prefix.
+ */
+export function formatCommandsFull(commands: Command[]): string {
+  return commands.map(formatCommandDescription).join('\n')
 }
 
 export const getPrompt = memoize(async (_cwd: string): Promise<string> => {

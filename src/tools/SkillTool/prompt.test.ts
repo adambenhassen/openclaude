@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 
 import type { Command } from '../../types/command.js'
 import {
+  formatCommandsFull,
   formatCommandsWithinBudget,
   getCharBudget,
   MAX_CHAR_BUDGET,
@@ -72,5 +73,51 @@ describe('SkillTool listing budget', () => {
     expect(compactContent.length).toBeLessThan(defaultContent.length)
     expect(compactContent).toContain('- worker-skill-0')
     expect(compactContent).toContain('- worker-skill-23')
+  })
+})
+
+describe('skill listing prefix rendering (formatCommandsFull)', () => {
+  function pluginSkill(
+    name: string,
+    userFacing: string,
+    description: string,
+  ): Command {
+    return {
+      type: 'prompt',
+      name,
+      description,
+      progressMessage: `${name} progress`,
+      contentLength: 0,
+      source: 'plugin',
+      loadedFrom: 'plugin',
+      userFacingName: () => userFacing,
+      async getPromptForCommand() {
+        return []
+      },
+    }
+  }
+
+  test('keeps full name: description for every skill (no names-only truncation)', () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      pluginSkill(
+        `plugin-${i}:skill-${i}`,
+        `skill-${i}`,
+        `Use this skill only when you specifically need to do task number ${i} and nothing else applies here.`,
+      ),
+    )
+    const out = formatCommandsFull(many)
+    // Every line carries a description (no bare "- name" lines).
+    for (const line of out.split('\n')) {
+      expect(line).toMatch(/^- .+: .+/)
+    }
+    expect(out).toContain('Use this skill only when')
+  })
+
+  test('advertises the user-facing name (getCommandName), not the namespaced cmd.name', () => {
+    const out = formatCommandsFull([
+      pluginSkill('code-review:code-review', 'code-review', 'Review a PR.'),
+    ])
+    expect(out).toBe('- code-review: Review a PR.')
+    expect(out).not.toContain('code-review:code-review')
   })
 })
