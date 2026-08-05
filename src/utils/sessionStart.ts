@@ -1,6 +1,14 @@
 import { getMainThreadAgentType } from '../bootstrap/state.js'
-import type { HookResultMessage, Message } from '../types/message.js'
+import type {
+  AttachmentMessage,
+  HookResultMessage,
+  Message,
+} from '../types/message.js'
 import { createAttachmentMessage } from './attachments.js'
+import {
+  readCachedSessionStartHookOutput,
+  writeCachedSessionStartHookOutput,
+} from './sessionStartHookCache.js'
 import { logForDebugging } from './debug.js'
 import { withDiagnosticsTiming } from './diagLogs.js'
 import { isBareMode } from './envUtils.js'
@@ -47,6 +55,23 @@ export async function processSessionStartHooks(
   if (isBareMode()) {
     return []
   }
+
+  // Resume of an already-started session: reuse the cached SessionStart hook
+  // OUTPUT instead of re-executing the (session-constant) hook scripts. The
+  // multica harness resumes per message → fresh process each turn → the persona
+  // hooks would otherwise physically re-run (~3-4s) every turn. Only 'resume'
+  // reuses the cache; 'startup'/'clear'/'compact' run fresh. A genuine cold
+  // start (new session id) has no cache and runs normally, populating it below.
+  if (source === 'resume' && sessionId) {
+    const cached = readCachedSessionStartHookOutput(sessionId)
+    if (cached) {
+      logForDebugging(
+        `Reusing cached SessionStart hook output for ${sessionId} (skipping re-execution)`,
+      )
+      return cached.map(createAttachmentMessage)
+    }
+  }
+
   const hookMessages: HookResultMessage[] = []
   const additionalContexts: string[] = []
   const allWatchPaths: string[] = []
@@ -169,6 +194,17 @@ export async function processSessionStartHooks(
       hookEvent: 'SessionStart',
     })
     hookMessages.push(contextMessage)
+  }
+
+  // Persist the output so subsequent per-message resumes of this session reuse
+  // it instead of re-executing the hooks. Cache only the attachment payloads
+  // (the reusable content); progress messages are transient UI. Written on
+  // startup and on a cold-start resume (which found no cache above).
+  if (sessionId && (source === 'startup' || source === 'resume')) {
+    const attachments = hookMessages
+      .filter((m): m is AttachmentMessage => m.type === 'attachment')
+      .map(m => m.attachment)
+    writeCachedSessionStartHookOutput(sessionId, attachments)
   }
 
   return hookMessages
