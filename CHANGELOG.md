@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-4](https://github.com/adambenhassen/openclaude/compare/v0.27.0-3...v0.27.0-4) (2026-08-05)
+
+
+### Bug Fixes
+
+* **hooks:** place SessionStart output at the stable prefix instead of the tail on resume. 0.27.0-3 made the bytes deterministic but still appended the block at the tail, so a per-message-resume harness re-prefilled the ~2450-token block every turn. It's now inserted at the front of the conversation (cached prefix); `isMeta` so it doesn't shift the fingerprint ([9677d02](https://github.com/adambenhassen/openclaude/commit/9677d023)) ([857cd8d](https://github.com/adambenhassen/openclaude/commit/857cd8dd))
+
 ## [0.27.0-3](https://github.com/adambenhassen/openclaude/compare/v0.27.0-2...v0.27.0-3) (2026-08-05)
 
 
