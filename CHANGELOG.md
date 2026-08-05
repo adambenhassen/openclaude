@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-1](https://github.com/adambenhassen/openclaude/compare/v0.27.0...v0.27.0-1) (2026-08-05)
+
+
+### Bug Fixes
+
+* **agent-tool:** freeze fork-gated prefix bytes so a local server's KV/prefix cache is reused across turns instead of reprocessing the full prompt; also restores cwd absolute-path validation dropped by the schema `.omit()` ([efb3644](https://github.com/adambenhassen/openclaude/commit/efb3644b))
+
 ## [0.27.0](https://github.com/Gitlawb/openclaude/compare/v0.26.0...v0.27.0) (2026-07-30)
 
 
