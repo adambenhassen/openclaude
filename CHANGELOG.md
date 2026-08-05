@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-9](https://github.com/adambenhassen/openclaude/compare/v0.27.0-8...v0.27.0-9) (2026-08-05)
+
+
+### Features
+
+* **profile:** `OPENCLAUDE_PROFILE=1` prints client-side per-phase turn timing to stderr (`sessionstart-hooks:<source>`, `attachments-build`, `system-prompt-assembly`) so client-side latency the server log can't see is measured, not guessed. Off by default, zero cost ([305fd4b](https://github.com/adambenhassen/openclaude/commit/305fd4b8))
+
 ## [0.27.0-8](https://github.com/adambenhassen/openclaude/compare/v0.27.0-7...v0.27.0-8) (2026-08-05)
 
 
