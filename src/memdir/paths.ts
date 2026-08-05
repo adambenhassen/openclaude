@@ -70,6 +70,21 @@ export function isAutoMemoryEnabled(): boolean {
 }
 
 /**
+ * Whether proactive per-turn memory SURFACING runs (the relevant_memories
+ * prefetch that injects up to 5 memory files/turn as tail <system-reminder>s).
+ *
+ * Independent of isAutoMemoryEnabled(): the on-demand store (the memory blurb
+ * in the system prompt, plus the agent reading/writing memory via tools) stays
+ * fully intact when surfacing is off. Disabling surfacing trades unproven
+ * recall benefit for a real per-turn re-prefill cost — the right call for a
+ * self-hosted small-model, many-turn loop where the dynamic tail is re-processed
+ * every turn. Default on (preserves hosted behavior); opt out via env.
+ */
+export function isProactiveMemorySurfacingEnabled(): boolean {
+  return !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING)
+}
+
+/**
  * Whether the extract-memories background agent will run this session.
  *
  * The main agent's prompt always has full save instructions regardless of

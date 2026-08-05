@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, test, mock } from 'bun:test'
 import { setAllowedSettingSources } from '../bootstrap/state.js'
 import { SETTING_SOURCES } from '../utils/settings/constants.js'
-import { isAutoMemoryEnabled } from './paths.ts'
+import {
+  isAutoMemoryEnabled,
+  isProactiveMemorySurfacingEnabled,
+} from './paths.ts'
 
 const realSettings = (await import(
   `../utils/settings/settings.js?pathsTestReal=${Date.now()}-${Math.random()}`
@@ -124,4 +127,18 @@ test('env var still overrides settings', () => {
     { source: 'projectSettings', settings: { memory: { autoWrite: true } } },
   ])
   expect(isAutoMemoryEnabled()).toBe(false)
+})
+
+test('isProactiveMemorySurfacingEnabled: on by default, off when CLAUDE_CODE_DISABLE_MEMORY_SURFACING set', () => {
+  const prev = process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
+  try {
+    delete process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
+    expect(isProactiveMemorySurfacingEnabled()).toBe(true)
+    process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING = '1'
+    expect(isProactiveMemorySurfacingEnabled()).toBe(false)
+  } finally {
+    if (prev === undefined)
+      delete process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
+    else process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING = prev
+  }
 })
