@@ -37,9 +37,16 @@ export type ClientSideInstruction = {
 export function isMcpInstructionsDeltaEnabled(): boolean {
   if (isEnvTruthy(process.env.CLAUDE_CODE_MCP_INSTR_DELTA)) return true
   if (isEnvDefinedFalsy(process.env.CLAUDE_CODE_MCP_INSTR_DELTA)) return false
+  // DEFAULT: false (MCP instructions rendered inline in the system prompt =
+  // stable prefix). Delta mode reconstructs the announced-servers set from prior
+  // mcp_instructions_delta attachments in the transcript; a harness that resumes
+  // per message doesn't carry them forward, so the full instructions re-emit at
+  // the tail every turn. Prefix mode has no such dependency. ant/hosted keep
+  // delta mode (transcript persists there); opt in elsewhere with
+  // CLAUDE_CODE_MCP_INSTR_DELTA=1.
   return (
     process.env.USER_TYPE === 'ant' ||
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_basalt_3kr', true)
+    getFeatureValue_CACHED_MAY_BE_STALE('tengu_basalt_3kr', false)
   )
 }
 

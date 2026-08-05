@@ -60,7 +60,16 @@ export function shouldInjectAgentListInMessages(): boolean {
   if (isEnvTruthy(process.env.CLAUDE_CODE_AGENT_LIST_IN_MESSAGES)) return true
   if (isEnvDefinedFalsy(process.env.CLAUDE_CODE_AGENT_LIST_IN_MESSAGES))
     return false
-  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_agent_list_attach', true)
+  // DEFAULT: false (agent list rendered inline in the memoized AgentTool
+  // description = stable cached prefix). The delta-attachment mode reconstructs
+  // the "already-announced" set from prior agent_listing_delta attachments in
+  // the transcript; when the transcript doesn't carry them forward (e.g. a
+  // harness that resumes per message), `announced` is always empty and the full
+  // listing re-emits at the tail every turn — re-prefilled every turn. Prefix
+  // mode has no such dependency. Opt into delta mode with
+  // CLAUDE_CODE_AGENT_LIST_IN_MESSAGES=1 (hosted, where the transcript persists
+  // and a mutating list would otherwise bust the big tool-schema block).
+  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_agent_list_attach', false)
 }
 
 export async function getPrompt(
