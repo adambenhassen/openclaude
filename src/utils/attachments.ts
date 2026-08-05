@@ -199,6 +199,7 @@ import {
   getNextLSPDiagnosticDeliveryDelay,
   type LSPDiagnosticSet,
 } from '../services/lsp/LSPDiagnosticRegistry.js'
+import { appendFileSync } from 'fs'
 import { logForDebugging } from './debug.js'
 import { sleep } from './sleep.js'
 import {
@@ -3377,6 +3378,37 @@ export async function* getAttachmentMessages(
   }
 }
 
+// F2 prefix-cache diagnostic. When OPENCLAUDE_DUMP_ATTACHMENTS is set, append
+// each tail attachment as one JSONL record to a file (the env value if it looks
+// like a path, else /tmp/openclaude-tail-attachments.jsonl). Lives in
+// createAttachmentMessage — the single choke point every attachment passes
+// through, including prefetched relevant_memories that bypass
+// getAttachmentMessages. The rendered <system-reminder> is a deterministic
+// function of the attachment data, so diffing two consecutive turns' records by
+// `type` names the reminder that regenerates differently turn-to-turn. Off by
+// default, zero cost.
+// ponytail: debug-only dump, delete once the churning reminder is identified.
+let tailAttachmentDumpSeq = 0
+function dumpTailAttachment(attachment: Attachment): void {
+  const dest = process.env.OPENCLAUDE_DUMP_ATTACHMENTS
+  if (!isEnvTruthy(dest) && !(dest && dest.includes('/'))) return
+  const path =
+    dest && dest.includes('/') ? dest : '/tmp/openclaude-tail-attachments.jsonl'
+  try {
+    appendFileSync(
+      path,
+      JSON.stringify({
+        seq: tailAttachmentDumpSeq++,
+        ts: new Date().toISOString(),
+        type: attachment.type,
+        attachment,
+      }) + '\n',
+    )
+  } catch {
+    // Diagnostic only — never let a dump failure affect the turn.
+  }
+}
+
 /**
  * Generates a file attachment by reading a file with proper validation and truncation.
  * This is the core file reading logic shared between @-mentioned files and post-compact restoration.
@@ -3609,6 +3641,7 @@ export async function generateFileAttachment(
 export function createAttachmentMessage(
   attachment: Attachment,
 ): AttachmentMessage {
+  dumpTailAttachment(attachment)
   return {
     attachment,
     type: 'attachment',
