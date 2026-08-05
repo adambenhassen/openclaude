@@ -2002,11 +2002,14 @@ export function REPL({
         model: mainLoopModel
       });
 
-      // Append hook messages to the conversation, skipping SessionStart output
-      // already present — resume re-fires SessionStart, and a harness that
-      // resumes per message would otherwise re-inject the same (often large)
-      // context as fresh tail content every turn, busting the prefix cache.
-      messages.push(...dedupeSessionStartHookMessages(messages, hookMessages));
+      // SessionStart output goes at a STABLE PREFIX position (front), not the
+      // tail. Resume re-fires SessionStart every time; a harness that resumes
+      // per message would otherwise re-emit this (often large) block as fresh
+      // tail content every turn, so it never caches. Inserting it early — before
+      // the per-turn conversation — keeps it byte-stable in the cached prefix.
+      // The block is isMeta, so it doesn't shift the first-user-message
+      // fingerprint. Dedup guards against a startup block already at the front.
+      messages.splice(0, 0, ...dedupeSessionStartHookMessages(messages, hookMessages));
       // For forks, generate a new plan slug and copy the plan content so the
       // original and forked sessions don't clobber each other's plan files.
       // For regular resumes, reuse the original session's plan slug.

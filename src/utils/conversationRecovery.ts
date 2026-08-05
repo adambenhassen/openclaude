@@ -814,11 +814,14 @@ export async function loadConversationForResume(
     // Process session start hooks for resume
     const hookMessages = await processSessionStartHooks('resume', { sessionId })
 
-    // Append hook messages to the conversation, skipping SessionStart output
-    // already present (resume re-fires SessionStart; per-message resume would
-    // otherwise re-inject the same context every turn). Guard again in case hook
-    // output itself pushes the session over the safe resume limit.
-    messages.push(...dedupeSessionStartHookMessages(messages, hookMessages))
+    // Insert SessionStart output at a STABLE PREFIX position (front), not the
+    // tail. Resume re-fires SessionStart; a harness that resumes per message
+    // would otherwise re-emit this (often large) block as fresh tail content
+    // every turn, so it never caches. Early placement keeps it byte-stable in
+    // the cached prefix. Hook messages are isMeta, so this doesn't shift the
+    // first-user-message fingerprint. Dedup guards against a startup block
+    // already present. Guard size again in case hook output is large.
+    messages.splice(0, 0, ...dedupeSessionStartHookMessages(messages, hookMessages))
     assertResumeMessageSize(messages)
 
     return {
