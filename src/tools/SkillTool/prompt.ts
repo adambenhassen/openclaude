@@ -11,8 +11,10 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../../services/analytics/index.js'
+import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { count } from '../../utils/array.js'
 import { logForDebugging } from '../../utils/debug.js'
+import { isEnvDefinedFalsy, isEnvTruthy } from '../../utils/envUtils.js'
 import { toError } from '../../utils/errors.js'
 import { truncate } from '../../utils/format.js'
 import { logError } from '../../utils/log.js'
@@ -79,6 +81,27 @@ function formatCommandDescription(cmd: Command): string {
 }
 
 const MIN_DESC_LENGTH = 20
+
+/**
+ * Whether the skill listing is delivered as a per-turn `skill_listing`
+ * `<system-reminder>` attachment (true) or rendered once into the stable system
+ * prompt prefix (false, default).
+ *
+ * DEFAULT false. The attachment path only emits skills not already in a
+ * per-process `sentSkillNames` Set; a harness that resumes per message starts
+ * each turn with an empty Set, so the full listing re-emits at the tail every
+ * turn — re-prefilled every turn. Prefix mode has no per-process-state
+ * dependency: the listing is session-constant and caches. Opt into the
+ * attachment path with CLAUDE_CODE_SKILL_LISTING_IN_MESSAGES=1 (hosted, where the
+ * transcript/process state persists and dynamically-loaded skills should stream
+ * in as deltas).
+ */
+export function shouldInjectSkillListingInMessages(): boolean {
+  if (isEnvTruthy(process.env.CLAUDE_CODE_SKILL_LISTING_IN_MESSAGES)) return true
+  if (isEnvDefinedFalsy(process.env.CLAUDE_CODE_SKILL_LISTING_IN_MESSAGES))
+    return false
+  return getFeatureValue_CACHED_MAY_BE_STALE('tengu_skill_listing_attach', false)
+}
 
 export function formatCommandsWithinBudget(
   commands: Command[],

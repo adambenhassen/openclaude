@@ -88,6 +88,7 @@ import uniqBy from 'lodash-es/uniqBy.js'
 import { getProjectRoot } from '../bootstrap/state.js'
 import {
   formatCommandsWithinBudget,
+  shouldInjectSkillListingInMessages,
   SUBAGENT_SKILL_LISTING_CHAR_BUDGET,
 } from '../tools/SkillTool/prompt.js'
 import { getContextWindowForModel } from './context.js'
@@ -1716,20 +1717,13 @@ function getCriticalSystemReminderAttachment(
 }
 
 function getOutputStyleAttachment(): Attachment[] {
-  const settings = getSettings_DEPRECATED()
-  const outputStyle = settings?.outputStyle || 'default'
-
-  // Only show for non-default styles
-  if (outputStyle === 'default') {
-    return []
-  }
-
-  return [
-    {
-      type: 'output_style',
-      style: outputStyle,
-    },
-  ]
+  // The active output style is already rendered once into the stable system
+  // prompt prefix (getOutputStyleSection: "# Output Style: <name>\n<prompt>"),
+  // which is recomputed each turn and byte-stable for a fixed style. This
+  // per-turn attachment re-emitted the same session-constant reminder at the
+  // tail every turn (re-prefilled every turn) for non-default styles. The prefix
+  // section covers it; suppress the redundant tail re-emit.
+  return []
 }
 
 async function getSelectedLinesFromIDE(
@@ -2980,6 +2974,12 @@ async function getSkillListingAttachments(
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
   if (process.env.NODE_ENV === 'test') {
+    return []
+  }
+
+  // Prefix mode (default): the listing is rendered once into the system prompt
+  // (getSkillListingPrefixSection), never as a per-turn attachment.
+  if (!shouldInjectSkillListingInMessages()) {
     return []
   }
 

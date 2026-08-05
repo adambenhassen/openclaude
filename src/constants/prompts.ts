@@ -25,6 +25,10 @@ import {
 } from '../utils/model/model.js'
 import { getSkillToolCommands } from 'src/commands.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
+import {
+  formatCommandsWithinBudget,
+  shouldInjectSkillListingInMessages,
+} from '../tools/SkillTool/prompt.js'
 import { getOutputStyleConfig } from './outputStyles.js'
 import type {
   MCPServerConnection,
@@ -309,6 +313,25 @@ function getUsingYourToolsSection(enabledTools: Set<string>): string {
   return [`# Using your tools`, ...prependBullets(items)].join(`\n`)
 }
 
+/**
+ * The skill listing, rendered once into the stable system-prompt prefix (default
+ * path). Returns null when the per-turn `skill_listing` attachment owns it
+ * (CLAUDE_CODE_SKILL_LISTING_IN_MESSAGES=1) or when there are no skills / no Skill
+ * tool. Byte-stable across turns for a stable skill set, so it caches. Mirrors
+ * the agent-listing prefix path; see shouldInjectSkillListingInMessages().
+ */
+function getSkillListingPrefixSection(
+  enabledTools: Set<string>,
+  skillToolCommands: Command[],
+): string | null {
+  if (shouldInjectSkillListingInMessages()) return null
+  if (!enabledTools.has(SKILL_TOOL_NAME)) return null
+  if (skillToolCommands.length === 0) return null
+  const listing = formatCommandsWithinBudget(skillToolCommands)
+  if (!listing) return null
+  return `The following skills are available for use with the Skill tool:\n\n${listing}`
+}
+
 function getAgentToolSection(): string {
   // Build constant, not the runtime gate: keeps this system-prompt section
   // byte-identical to the (frozen) Agent tool description across interactive
@@ -490,6 +513,9 @@ ${CYBER_RISK_INSTRUCTION}`,
       getSessionSpecificGuidanceSection(enabledTools, skillToolCommands),
     ),
     systemPromptSection('memory', () => loadMemoryPrompt()),
+    systemPromptSection('skill_listing', () =>
+      getSkillListingPrefixSection(enabledTools, skillToolCommands),
+    ),
     systemPromptSection('ant_model_override', () =>
       getAntModelOverrideSection(),
     ),
