@@ -58,7 +58,7 @@ import { setAgentColor } from './agentColorManager.js';
 import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, finalizeAgentTool, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
-import { buildForkedMessages, buildWorktreeNotice, FORK_AGENT, isForkSubagentEnabled, isInForkChild } from './forkSubagent.js';
+import { buildForkedMessages, buildWorktreeNotice, FORK_AGENT, isForkSubagentBuildEnabled, isForkSubagentEnabled, isInForkChild } from './forkSubagent.js';
 import type { AgentDefinition } from './loadAgentsDir.js';
 import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } from './loadAgentsDir.js';
 import { getPrompt } from './prompt.js';
@@ -97,8 +97,11 @@ const baseInputSchema = lazySchema(() => z.object({
   run_in_background: z.boolean().optional().describe('Set to true to run this agent in the background. You will be notified when it completes.')
 }));
 
-// Full schema combining base + multi-agent params + isolation
-export const fullInputSchema = lazySchema(() => {
+// Object shape (base + multi-agent params + isolation) WITHOUT the cwd
+// refinement, so inputSchema's .omit() operates on a ZodObject. .refine() wraps
+// the object in a ZodEffects; calling .omit() on that unwraps it and silently
+// drops the refinement — so the cwd check must be re-applied AFTER any omit.
+const fullInputObjectSchema = lazySchema(() => {
   // Multi-agent parameters
   const multiAgentInputSchema = z.object({
     name: z.string().optional().describe('Name for the spawned agent. Makes it addressable via SendMessage({to: name}) while running.'),
@@ -108,11 +111,16 @@ export const fullInputSchema = lazySchema(() => {
   return baseInputSchema().merge(multiAgentInputSchema).extend({
     isolation: z.enum(['worktree']).optional().describe('Isolation mode. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. When the session is outside a git repository (for example a parent of multiple repos), pass cwd set to the target repository root so the worktree is created from that repo.'),
     cwd: z.string().optional().describe('Absolute path to run the agent in. Overrides the working directory for all filesystem and shell operations within this agent. When isolation is "worktree", cwd selects which git repository to create the worktree from — use this when the session cwd is not itself a git repo (for example a folder parenting multiple repos).')
-  }).refine(input => input.cwd === undefined || isAbsolute(input.cwd), {
-    path: ['cwd'],
-    message: 'cwd must be an absolute path.',
   });
 });
+
+// Full schema combining base + multi-agent params + isolation
+export const fullInputSchema = lazySchema(() =>
+  fullInputObjectSchema().refine(
+    input => input.cwd === undefined || isAbsolute(input.cwd),
+    { path: ['cwd'], message: 'cwd must be an absolute path.' },
+  ),
+);
 
 // Strip optional fields from the schema when the backing feature is off so
 // the model never sees them. Done via .omit() rather than conditional spread
@@ -123,18 +131,31 @@ export const fullInputSchema = lazySchema(() => {
 export const inputSchema = lazySchema(() => {
   // cwd stays available in the open build so multi-repo parent sessions can
   // pin subagents (and worktree isolation) to a child repository (#2052).
-  const schema = fullInputSchema();
+  // Omit operates on the bare object shape (not fullInputSchema, whose .refine()
+  // .omit() would unwrap), then the cwd refinement is re-applied below.
+  const objectSchema = fullInputObjectSchema();
 
-  // GrowthBook-in-lazySchema is acceptable here (unlike subagent_type, which
-  // was removed in 906da6c723): the divergence window is one-session-per-
-  // gate-flip via _CACHED_MAY_BE_STALE disk read, and worst case is either
-  // "schema shows a no-op param" (gate flips on mid-session: param ignored
-  // by forceAsync) or "schema hides a param that would've worked" (gate
-  // flips off mid-session: everything still runs async via memoized
-  // forceAsync). No Zod rejection, no crash — unlike required→optional.
-  return isBackgroundTasksDisabled || isForkSubagentEnabled() ? schema.omit({
-    run_in_background: true
-  }) : schema;
+  // Key the schema shape off the BUILD constant, not the runtime-gated
+  // isForkSubagentEnabled(). This input_schema renders into the tool block at
+  // the server's cacheable prefix position (and is memoized per session by
+  // toolSchemaCache); folding in getIsNonInteractiveSession()/isCoordinatorMode()
+  // lets the run_in_background field appear/disappear mid-session when those
+  // gates flip, busting the whole tool-block prefix cache. isBackgroundTasksDisabled
+  // is a stable process constant; isForkSubagentBuildEnabled() is the build flag.
+  // Runtime fork dispatch (forceAsync) keeps its own runtime gate — when the
+  // build is fork-enabled but runtime fork is off, run_in_background is simply
+  // hidden in the (non-interactive/coordinator) contexts where backgrounding is
+  // meaningless anyway.
+  const shaped =
+    isBackgroundTasksDisabled || isForkSubagentBuildEnabled()
+      ? objectSchema.omit({ run_in_background: true })
+      : objectSchema;
+
+  // Re-apply the cwd refinement after the omit so it isn't dropped.
+  return shaped.refine(input => input.cwd === undefined || isAbsolute(input.cwd), {
+    path: ['cwd'],
+    message: 'cwd must be an absolute path.',
+  });
 });
 type InputSchema = ReturnType<typeof inputSchema>;
 

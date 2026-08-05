@@ -41,6 +41,26 @@ export function isForkSubagentEnabled(): boolean {
   return false
 }
 
+/**
+ * Build-time-only variant for rendering the Agent tool DESCRIPTION.
+ *
+ * The description is memoized per session (toolSchemaCache) and renders at the
+ * server's cacheable prefix position. `isForkSubagentEnabled()` folds in the
+ * runtime gates `getIsNonInteractiveSession()` and `isCoordinatorMode()`, which
+ * can differ between the memo's first render and a post-clear re-render (auth
+ * refresh, tool-set change) — flipping the fork guidance text and busting the
+ * whole tool-block prefix cache mid-session. The description keys off this
+ * stable build constant instead so its bytes are invariant across interactive
+ * and background/non-interactive renders. Coordinator's slim prompt is selected
+ * by the `isCoordinator` param, not by re-reading `isCoordinatorMode()` here.
+ * Actual fork dispatch/schema gating still uses the runtime-gated variant.
+ */
+export function isForkSubagentBuildEnabled(): boolean {
+  // feature() from bun:bundle is a build macro usable only in an if/ternary
+  // condition, so it can't be returned directly.
+  return feature('FORK_SUBAGENT') ? true : false
+}
+
 /** Synthetic agent type name used for analytics when the fork path fires. */
 export const FORK_SUBAGENT_TYPE = 'fork'
 

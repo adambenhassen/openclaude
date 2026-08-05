@@ -77,7 +77,11 @@ export function isDeferredTool(tool: Tool): boolean {
     type ForkMod = typeof import('../AgentTool/forkSubagent.js')
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const m = require('../AgentTool/forkSubagent.js') as ForkMod
-    if (m.isForkSubagentEnabled()) return false
+    // Build constant, not the runtime gate: deferral decides whether the whole
+    // Agent tool schema is in the turn-1 prefix. Gating on the runtime-flipping
+    // isForkSubagentEnabled() makes the Agent tool appear/disappear from the
+    // prefix mid-session (non-interactive/coordinator flip), busting the cache.
+    if (m.isForkSubagentBuildEnabled()) return false
   }
 
   // Brief is the primary communication channel whenever the tool is present.

@@ -9,7 +9,7 @@ import { FILE_WRITE_TOOL_NAME } from '../FileWriteTool/prompt.js'
 import { GLOB_TOOL_NAME } from '../GlobTool/prompt.js'
 import { SEND_MESSAGE_TOOL_NAME } from '../SendMessageTool/constants.js'
 import { AGENT_TOOL_NAME } from './constants.js'
-import { isForkSubagentEnabled } from './forkSubagent.js'
+import { isForkSubagentBuildEnabled } from './forkSubagent.js'
 import type { AgentDefinition } from './loadAgentsDir.js'
 
 function getToolsDescription(agent: AgentDefinition): string {
@@ -75,7 +75,11 @@ export async function getPrompt(
 
   // Fork subagent feature: when enabled, insert the "When to fork" section
   // (fork semantics, directive-style prompts) and swap in fork-aware examples.
-  const forkEnabled = isForkSubagentEnabled()
+  // Keyed off the build constant (+ the stable isCoordinator param), NOT the
+  // runtime gates in isForkSubagentEnabled(). Those gates flip mid-session and
+  // would churn this memoized, cache-prefixed description. See
+  // isForkSubagentBuildEnabled() for rationale.
+  const forkEnabled = isForkSubagentBuildEnabled() && !isCoordinator
 
   const whenToForkSection = forkEnabled
     ? `
