@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.27.0-2](https://github.com/adambenhassen/openclaude/compare/v0.27.0-1...v0.27.0-2) (2026-08-05)
+
+
+### Features
+
+* **memory:** proactive per-turn memory surfacing now defaults OFF so local/self-hosted servers reuse their KV/prefix cache instead of re-prefilling dynamic tail reminders every turn (opt back in with `CLAUDE_CODE_ENABLE_MEMORY_SURFACING=1`; on-demand read/write memory unchanged) ([dab6050](https://github.com/adambenhassen/openclaude/commit/dab6050d))
+* **memory:** auto-memory dir now defaults to a fixed base (`~/.openclaude/memory`) instead of a cwd-derived path, making the memory system-prompt blurb byte-stable across sessions and the store persistent ([dab6050](https://github.com/adambenhassen/openclaude/commit/dab6050d))
+
+### Diagnostics
+
+* **attachments:** add off-by-default `OPENCLAUDE_DUMP_ATTACHMENTS` tail-attachment dump for prefix-cache diagnosis ([e7b0005](https://github.com/adambenhassen/openclaude/commit/e7b0005f))
+
+### Notes
+
+* Known remaining cross-session cold-start cost: the `<env>` "Working directory" line still echoes the session cwd (the model needs the real cwd; it can't be placeholdered). Constant within a session, so no steady-state impact.
+
 ## [0.27.0-1](https://github.com/adambenhassen/openclaude/compare/v0.27.0...v0.27.0-1) (2026-08-05)
 
 
