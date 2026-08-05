@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-3](https://github.com/adambenhassen/openclaude/compare/v0.27.0-2...v0.27.0-3) (2026-08-05)
+
+
+### Bug Fixes
+
+* **hooks:** stop SessionStart hook output (e.g. a persona block) busting the prefix cache on resume. Resume re-fired SessionStart and re-appended its output as fresh tail content every time; a harness that resumes per message reprocessed ~2450 tokens each turn. Now deduped against the loaded session (content-keyed, ignores the startup/resume source) and rendered byte-identically ([857cd8d](https://github.com/adambenhassen/openclaude/commit/857cd8dd))
+
 ## [0.27.0-2](https://github.com/adambenhassen/openclaude/compare/v0.27.0-1...v0.27.0-2) (2026-08-05)
 
 
