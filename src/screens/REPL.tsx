@@ -159,7 +159,7 @@ import { maybeMarkProjectOnboardingComplete } from '../projectOnboardingState.js
 import type { MCPServerConnection } from '../services/mcp/types.js';
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js';
 import { randomUUID, type UUID } from 'crypto';
-import { processSessionStartHooks } from '../utils/sessionStart.js';
+import { dedupeSessionStartHookMessages, processSessionStartHooks } from '../utils/sessionStart.js';
 import { executeSessionEndHooks, getSessionEndHookTimeoutMs } from '../utils/hooks.js';
 import { type IDESelection, useIdeSelection } from '../hooks/useIdeSelection.js';
 import { getTools, assembleToolPool } from '../tools.js';
@@ -2002,8 +2002,11 @@ export function REPL({
         model: mainLoopModel
       });
 
-      // Append hook messages to the conversation
-      messages.push(...hookMessages);
+      // Append hook messages to the conversation, skipping SessionStart output
+      // already present — resume re-fires SessionStart, and a harness that
+      // resumes per message would otherwise re-inject the same (often large)
+      // context as fresh tail content every turn, busting the prefix cache.
+      messages.push(...dedupeSessionStartHookMessages(messages, hookMessages));
       // For forks, generate a new plan slug and copy the plan content so the
       // original and forked sessions don't clobber each other's plan files.
       // For regular resumes, reuse the original session's plan slug.

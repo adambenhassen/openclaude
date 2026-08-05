@@ -1,5 +1,5 @@
 import { getMainThreadAgentType } from '../bootstrap/state.js'
-import type { HookResultMessage } from '../types/message.js'
+import type { HookResultMessage, Message } from '../types/message.js'
 import { createAttachmentMessage } from './attachments.js'
 import { logForDebugging } from './debug.js'
 import { withDiagnosticsTiming } from './diagLogs.js'
@@ -172,6 +172,55 @@ export async function processSessionStartHooks(
   }
 
   return hookMessages
+}
+
+/**
+ * Content signature of a SessionStart-originated hook attachment, independent of
+ * the volatile startup/resume source carried in hookName. Returns null for any
+ * message that isn't SessionStart hook context (those are never deduped).
+ */
+function sessionStartHookSignature(m: Message | HookResultMessage): string | null {
+  if (m.type !== 'attachment') return null
+  const a = m.attachment as {
+    type?: string
+    hookEvent?: string
+    content?: unknown
+    stdout?: unknown
+  }
+  if (a?.hookEvent !== 'SessionStart') return null
+  if (
+    a.type === 'hook_success' ||
+    a.type === 'hook_additional_context' ||
+    a.type === 'hook_blocking_error'
+  ) {
+    return JSON.stringify({ t: a.type, c: a.content ?? a.stdout ?? '' })
+  }
+  return null
+}
+
+/**
+ * Drop SessionStart hook messages whose content already exists in `existing`.
+ *
+ * On resume, SessionStart re-fires and its output — often a large, stable block
+ * such as a persona injected by a SessionStart hook — would otherwise be
+ * re-appended as fresh tail content every resume. A harness that resumes per
+ * message turns that into per-turn re-injection: the block never caches (it's
+ * new tail bytes each turn) and the transcript grows unbounded. Content-keyed so
+ * it matches regardless of the startup/resume source suffix in hookName.
+ */
+export function dedupeSessionStartHookMessages(
+  existing: Message[],
+  hookMessages: HookResultMessage[],
+): HookResultMessage[] {
+  const seen = new Set<string>()
+  for (const m of existing) {
+    const sig = sessionStartHookSignature(m)
+    if (sig) seen.add(sig)
+  }
+  return hookMessages.filter(m => {
+    const sig = sessionStartHookSignature(m)
+    return sig === null || !seen.has(sig)
+  })
 }
 
 export async function processSetupHooks(

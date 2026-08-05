@@ -40,7 +40,10 @@ import {
   normalizeMessages,
 } from './messages.js'
 import { copyPlanForResume } from './plans.js'
-import { processSessionStartHooks } from './sessionStart.js'
+import {
+  dedupeSessionStartHookMessages,
+  processSessionStartHooks,
+} from './sessionStart.js'
 import {
   buildConversationChain,
   checkResumeConsistency,
@@ -811,9 +814,11 @@ export async function loadConversationForResume(
     // Process session start hooks for resume
     const hookMessages = await processSessionStartHooks('resume', { sessionId })
 
-    // Append hook messages to the conversation and guard again in case hook
+    // Append hook messages to the conversation, skipping SessionStart output
+    // already present (resume re-fires SessionStart; per-message resume would
+    // otherwise re-inject the same context every turn). Guard again in case hook
     // output itself pushes the session over the safe resume limit.
-    messages.push(...hookMessages)
+    messages.push(...dedupeSessionStartHookMessages(messages, hookMessages))
     assertResumeMessageSize(messages)
 
     return {

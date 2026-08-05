@@ -3060,7 +3060,7 @@ You have exited auto mode. The user may now want to interact more directly. You 
           isMeta: true,
         }),
       ]
-    case 'hook_success':
+    case 'hook_success': {
       if (
         attachment.hookEvent !== 'SessionStart' &&
         attachment.hookEvent !== 'UserPromptSubmit'
@@ -3070,22 +3070,35 @@ You have exited auto mode. The user may now want to interact more directly. You 
       if (attachment.content === '') {
         return []
       }
+      // SessionStart's hookName carries the volatile source (SessionStart:startup
+      // vs :resume), which changes the rendered bytes turn-to-turn and busts the
+      // server prefix cache when the reminder sits in the cacheable region. Use
+      // the stable event name for SessionStart so re-runs render byte-identically.
+      const successLabel =
+        attachment.hookEvent === 'SessionStart'
+          ? attachment.hookEvent
+          : attachment.hookName
       return [
         createUserMessage({
           content: wrapInSystemReminder(
-            `${attachment.hookName} hook success: ${attachment.content}`,
+            `${successLabel} hook success: ${attachment.content}`,
           ),
           isMeta: true,
         }),
       ]
+    }
     case 'hook_additional_context': {
       if (attachment.content.length === 0) {
         return []
       }
+      const contextLabel =
+        attachment.hookEvent === 'SessionStart'
+          ? attachment.hookEvent
+          : attachment.hookName
       return [
         createUserMessage({
           content: wrapInSystemReminder(
-            `${attachment.hookName} hook additional context: ${attachment.content.join('\n')}`,
+            `${contextLabel} hook additional context: ${attachment.content.join('\n')}`,
           ),
           isMeta: true,
         }),
