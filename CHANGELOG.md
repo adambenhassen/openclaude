@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-8](https://github.com/adambenhassen/openclaude/compare/v0.27.0-7...v0.27.0-8) (2026-08-05)
+
+
+### Bug Fixes
+
+* **hooks:** cache SessionStart hook output per session and skip re-executing the hook scripts on resume. A per-message-resume harness re-fired SessionStart every turn, physically re-running the persona hooks (Ponytail/Caveman/superpowers) for ~3-4s of client-side latency per turn even though their output is session-constant. Output is now cached next to the transcript and reused on resume; scripts run only on genuine cold start ([a862d88](https://github.com/adambenhassen/openclaude/commit/a862d88b))
+
 ## [0.27.0-7](https://github.com/adambenhassen/openclaude/compare/v0.27.0-6...v0.27.0-7) (2026-08-05)
 
 
