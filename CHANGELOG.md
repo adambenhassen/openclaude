@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-6](https://github.com/adambenhassen/openclaude/compare/v0.27.0-5...v0.27.0-6) (2026-08-05)
+
+
+### Bug Fixes
+
+* **cache:** move the skill listing and the output-style reminder to the stable prefix — the last two per-turn `<system-reminder>`s that re-emitted session-constant content every turn. Skill listing was gated on a per-process Set (empty on every fresh-process resume → full re-emit); it now renders once into the system prompt. Output-style reminder duplicated the system prompt's Output Style section; the redundant attachment is suppressed. Completes the tail-reminder sweep ([3a13135](https://github.com/adambenhassen/openclaude/commit/3a13135a))
+
 ## [0.27.0-5](https://github.com/adambenhassen/openclaude/compare/v0.27.0-4...v0.27.0-5) (2026-08-05)
 
 
