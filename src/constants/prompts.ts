@@ -24,6 +24,7 @@ import {
   getMarketingNameForModel,
 } from '../utils/model/model.js'
 import { getSkillToolCommands } from 'src/commands.js'
+import { profileSpan } from '../utils/profileTimer.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
 import {
   formatCommandsFull,
@@ -461,7 +462,18 @@ function getSimpleToneAndStyleSection(): string {
   return [`# Tone and style`, ...prependBullets(items)].join(`\n`)
 }
 
-export async function getSystemPrompt(
+export function getSystemPrompt(
+  tools: Tools,
+  model: string,
+  additionalWorkingDirectories?: string[],
+  mcpClients?: MCPServerConnection[],
+): Promise<string[]> {
+  return profileSpan('system-prompt-assembly', () =>
+    getSystemPromptImpl(tools, model, additionalWorkingDirectories, mcpClients),
+  )
+}
+
+async function getSystemPromptImpl(
   tools: Tools,
   model: string,
   additionalWorkingDirectories?: string[],

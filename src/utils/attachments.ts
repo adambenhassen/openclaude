@@ -202,6 +202,7 @@ import {
 } from '../services/lsp/LSPDiagnosticRegistry.js'
 import { appendFileSync } from 'fs'
 import { logForDebugging } from './debug.js'
+import { profileSpan } from './profileTimer.js'
 import { sleep } from './sleep.js'
 import {
   extractTextContent,
@@ -781,7 +782,29 @@ const ATTACHMENT_FILE_IO_CONCURRENCY = 8
  * This is janky
  * TODO: Generate attachments when we create messages
  */
-export async function getAttachments(
+export function getAttachments(
+  input: string | null,
+  toolUseContext: ToolUseContext,
+  ideSelection: IDESelection | null,
+  queuedCommands: QueuedCommand[],
+  messages?: Message[],
+  querySource?: QuerySource,
+  options?: { skipSkillDiscovery?: boolean },
+): Promise<Attachment[]> {
+  return profileSpan('attachments-build', () =>
+    getAttachmentsImpl(
+      input,
+      toolUseContext,
+      ideSelection,
+      queuedCommands,
+      messages,
+      querySource,
+      options,
+    ),
+  )
+}
+
+async function getAttachmentsImpl(
   input: string | null,
   toolUseContext: ToolUseContext,
   ideSelection: IDESelection | null,

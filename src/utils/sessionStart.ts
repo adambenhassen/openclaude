@@ -5,6 +5,7 @@ import type {
   Message,
 } from '../types/message.js'
 import { createAttachmentMessage } from './attachments.js'
+import { profileSpan } from './profileTimer.js'
 import {
   readCachedSessionStartHookOutput,
   writeCachedSessionStartHookOutput,
@@ -40,7 +41,18 @@ export function takeInitialUserMessage(): string | undefined {
 }
 
 // Note to CLAUDE: do not add ANY "warmup" logic. It is **CRITICAL** that you do not add extra work on startup.
-export async function processSessionStartHooks(
+export function processSessionStartHooks(
+  source: 'startup' | 'resume' | 'clear' | 'compact',
+  options: SessionStartHooksOptions = {},
+): Promise<HookResultMessage[]> {
+  // Split by source so the profile line distinguishes a cached-reuse resume
+  // (fast) from one that actually executed the hook scripts (slow).
+  return profileSpan(`sessionstart-hooks:${source}`, () =>
+    processSessionStartHooksImpl(source, options),
+  )
+}
+
+async function processSessionStartHooksImpl(
   source: 'startup' | 'resume' | 'clear' | 'compact',
   {
     sessionId,
