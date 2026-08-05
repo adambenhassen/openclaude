@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-5](https://github.com/adambenhassen/openclaude/compare/v0.27.0-4...v0.27.0-5) (2026-08-05)
+
+
+### Bug Fixes
+
+* **cache:** default the agent-type listing and MCP-instruction listing to the stable prefix instead of per-turn delta `<system-reminder>`s. Their delta gating reconstructs the announced set from prior attachments in the transcript; a harness that resumes per message doesn't carry those forward, so the full listing re-emitted at the tail every turn. Now inline in the memoized AgentTool description / system prompt (no transcript dependency). Delta mode stays opt-in for hosted via `CLAUDE_CODE_AGENT_LIST_IN_MESSAGES=1` / `CLAUDE_CODE_MCP_INSTR_DELTA=1` ([91e524f](https://github.com/adambenhassen/openclaude/commit/91e524f2))
+
 ## [0.27.0-4](https://github.com/adambenhassen/openclaude/compare/v0.27.0-3...v0.27.0-4) (2026-08-05)
 
 
