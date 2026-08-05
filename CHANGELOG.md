@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0-7](https://github.com/adambenhassen/openclaude/compare/v0.27.0-6...v0.27.0-7) (2026-08-05)
+
+
+### Bug Fixes
+
+* **skills:** fix two regressions from moving the skill listing into the prefix. It rendered names-only (budget truncation) — with no "use this when…" description a small model fired skills on a plain greeting; the prefix now renders every skill's full `name: description` (uncapped `formatCommandsFull`). And it advertised the namespaced `cmd.name` (`code-review:code-review`) while the model calls the bare `code-review` → `Unknown skill`; the listing now shows the resolvable user-facing name (`getCommandName`), which `findCommand` accepts ([51276bd](https://github.com/adambenhassen/openclaude/commit/51276bd6))
+
 ## [0.27.0-6](https://github.com/adambenhassen/openclaude/compare/v0.27.0-5...v0.27.0-6) (2026-08-05)
 
 
