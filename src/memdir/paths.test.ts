@@ -129,16 +129,27 @@ test('env var still overrides settings', () => {
   expect(isAutoMemoryEnabled()).toBe(false)
 })
 
-test('isProactiveMemorySurfacingEnabled: on by default, off when CLAUDE_CODE_DISABLE_MEMORY_SURFACING set', () => {
-  const prev = process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
+test('isProactiveMemorySurfacingEnabled: OFF by default; ENABLE opts in; DISABLE wins', () => {
+  const prevEnable = process.env.CLAUDE_CODE_ENABLE_MEMORY_SURFACING
+  const prevDisable = process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
   try {
+    delete process.env.CLAUDE_CODE_ENABLE_MEMORY_SURFACING
     delete process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
+    // Default: off with nothing set (the multica activation path).
+    expect(isProactiveMemorySurfacingEnabled()).toBe(false)
+    // Opt back in.
+    process.env.CLAUDE_CODE_ENABLE_MEMORY_SURFACING = '1'
     expect(isProactiveMemorySurfacingEnabled()).toBe(true)
+    // Explicit disable wins over enable.
     process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING = '1'
     expect(isProactiveMemorySurfacingEnabled()).toBe(false)
   } finally {
-    if (prev === undefined)
-      delete process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING
-    else process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING = prev
+    for (const [k, v] of [
+      ['CLAUDE_CODE_ENABLE_MEMORY_SURFACING', prevEnable],
+      ['CLAUDE_CODE_DISABLE_MEMORY_SURFACING', prevDisable],
+    ] as const) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
   }
 })

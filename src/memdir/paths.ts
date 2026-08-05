@@ -11,8 +11,6 @@ import {
   isEnvDefinedFalsy,
   isEnvTruthy,
 } from '../utils/envUtils.js'
-import { findCanonicalGitRoot } from '../utils/git.js'
-import { sanitizePath } from '../utils/path.js'
 import { getEnabledSettingSources } from '../utils/settings/constants.js'
 import { getSettingsForSource } from '../utils/settings/settings.js'
 
@@ -73,15 +71,26 @@ export function isAutoMemoryEnabled(): boolean {
  * Whether proactive per-turn memory SURFACING runs (the relevant_memories
  * prefetch that injects up to 5 memory files/turn as tail <system-reminder>s).
  *
- * Independent of isAutoMemoryEnabled(): the on-demand store (the memory blurb
- * in the system prompt, plus the agent reading/writing memory via tools) stays
- * fully intact when surfacing is off. Disabling surfacing trades unproven
- * recall benefit for a real per-turn re-prefill cost — the right call for a
- * self-hosted small-model, many-turn loop where the dynamic tail is re-processed
- * every turn. Default on (preserves hosted behavior); opt out via env.
+ * DEFAULT OFF. The per-turn injection re-prefills dynamic tail content every
+ * turn — the wrong trade for a self-hosted small-model, many-turn loop (and the
+ * slow-first-"Hello" symptom), where the recall benefit is unproven but the
+ * latency cost is real and multiplied across long tool-loops. Off unconditionally
+ * by default — NOT gated on getIsNonInteractiveSession(), so an env that reports
+ * interactive can't silently re-enable it.
+ *
+ * Independent of isAutoMemoryEnabled(): the on-demand store (the memory blurb in
+ * the system prompt, plus the agent reading/writing memory via tools) stays
+ * fully intact. Only the automatic per-turn injection is off.
+ *
+ * Overrides (never needed for the default path): CLAUDE_CODE_ENABLE_MEMORY_SURFACING
+ * opts back in to the old behavior; CLAUDE_CODE_DISABLE_MEMORY_SURFACING forces
+ * off explicitly (wins over ENABLE).
  */
 export function isProactiveMemorySurfacingEnabled(): boolean {
-  return !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING)
+  if (isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_MEMORY_SURFACING)) {
+    return false
+  }
+  return isEnvTruthy(process.env.CLAUDE_CODE_ENABLE_MEMORY_SURFACING)
 }
 
 /**
@@ -226,22 +235,23 @@ export function hasAutoMemPathOverride(): boolean {
 }
 
 /**
- * Returns the canonical git repo root if available, otherwise falls back to
- * the stable project root. Uses findCanonicalGitRoot so all worktrees of the
- * same repo share one auto-memory directory (anthropics/claude-code#24382).
- */
-function getAutoMemBase(): string {
-  return findCanonicalGitRoot(getProjectRoot()) ?? getProjectRoot()
-}
-
-/**
  * Returns the auto-memory directory path.
  *
  * Resolution order:
  *   1. CLAUDE_COWORK_MEMORY_PATH_OVERRIDE env var (full-path override, used by Cowork)
  *   2. autoMemoryDirectory in settings.json (trusted sources only: policy/local/user)
- *   3. <memoryBase>/projects/<sanitized-git-root>/memory/
- *      where memoryBase is resolved by getMemoryBaseDir()
+ *   3. <memoryBase>/memory/  (fixed base; getMemoryBaseDir() honors
+ *      CLAUDE_CODE_REMOTE_MEMORY_DIR, else the config home ~/.openclaude)
+ *
+ * The default is NOT cwd/project-namespaced. The former
+ * <base>/projects/<sanitized-git-root>/memory/ embedded the session cwd, which
+ * in an env that hands each session a random `…-workdir` cwd made the memory-dir
+ * blurb (and the store itself) volatile across sessions AND per-session-ephemeral.
+ * A fixed base is byte-stable across sessions — fixing cross-session prefix reuse
+ * and making memory actually persist — with no env var and a real absolute path
+ * the model can still Write to. Accepted trade: a single shared store, not
+ * per-project namespaced; set CLAUDE_CODE_REMOTE_MEMORY_DIR or autoMemoryDirectory
+ * for a custom/per-project path.
  *
  * Memoized: render-path callers (collapseReadSearchGroups → isAutoManagedMemoryFile)
  * fire per tool-use message per Messages re-render; each miss costs
@@ -256,10 +266,7 @@ export const getAutoMemPath = memoize(
     if (override) {
       return override
     }
-    const projectsDir = join(getMemoryBaseDir(), 'projects')
-    return (
-      join(projectsDir, sanitizePath(getAutoMemBase()), AUTO_MEM_DIRNAME) + sep
-    ).normalize('NFC')
+    return (join(getMemoryBaseDir(), AUTO_MEM_DIRNAME) + sep).normalize('NFC')
   },
   () => getProjectRoot(),
 )
